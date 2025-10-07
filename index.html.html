@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แบบประเมินครูและผู้ช่วยครู (ชั้นปีที่ 1)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: The application is structured as a single-page, top-down evaluation form. This linear flow guides the user through the required steps: 1. Select Subject, 2. Select Teacher (dynamically filtered), 3. Complete Evaluation, 4. Submit. This is more user-friendly than a static form with long dropdowns, as it reduces cognitive load by presenting only relevant options at each step. An example chart section is included at the bottom to demonstrate data visualization capabilities for future aggregated results. -->
+    <!-- Visualization & Content Choices: Report Info: Subject/Teacher lists -> Goal: Organize/Select -> Presentation: Dynamic dependent dropdowns -> Interaction: User selects subject, teacher list updates -> Justification: Prevents users from selecting an incorrect teacher for a subject. | Report Info: 13 Evaluation Criteria -> Goal: Inform/Rate -> Presentation: List of criteria with radio button inputs -> Interaction: User clicks to select a score (1-5) -> Justification: Clear, direct way to capture ratings. | Report Info: (Future) Aggregated Scores -> Goal: Compare -> Viz: Bar Chart (Chart.js) -> Interaction: Hover for tooltips -> Justification: Bar chart is ideal for comparing average scores across different categories. -> Library: Chart.js on Canvas. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #FDFBF8;
+        }
+        .rating-group input[type="radio"] {
+            display: none;
+        }
+        .rating-group label {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            border: 2px solid #D1D5DB;
+        }
+        .rating-group input[type="radio"]:checked + label {
+            background-color: #3B82F6;
+            color: white;
+            border-color: #2563EB;
+        }
+        .rating-group label:hover {
+            background-color: #E5E7EB;
+        }
+         .rating-group input[type="radio"]:checked + label:hover {
+            background-color: #2563EB;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        .loader {
+            border-top-color: #3498db;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @-webkit-keyframes spinner {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 md:p-8 max-w-4xl">
+
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">แบบประเมินครูและผู้ช่วยครู</h1>
+            <p class="text-md text-gray-500 mt-2">หลักสูตรนักเรียนจ่าชั้นปีที่ ๑ ภาคต้น ปีการศึกษา ๒๕๖๘</p>
+            <p class="text-sm text-gray-500 mt-4 max-w-2xl mx-auto">การประเมินนี้เป็นส่วนหนึ่งของการพัฒนาคุณภาพการจัดการเรียนการสอนของโรงเรียนอิเล็กทรอนิกส์ กวก.อล.ทร. ขอให้นักเรียนจ่าตอบแบบสอบถามตามความเป็นจริง เพื่อประโยชน์ในการพัฒนาต่อไป</p>
+        </header>
+
+        <main>
+            <form id="evaluationForm" class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg space-y-8">
+                
+                <section id="selectionSection">
+                    <h2 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">ส่วนที่ 1: ข้อมูลรายวิชาและผู้สอน</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="subjectSelect" class="block text-md font-medium text-gray-700 mb-2">1. เลือกรายวิชาที่ต้องการประเมิน</label>
+                            <select id="subjectSelect" name="subject" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                                <option value="">-- กรุณาเลือกรายวิชา --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="teacherSelect" class="block text-md font-medium text-gray-700 mb-2">2. เลือกชื่อครูผู้สอน/ผู้ช่วยสอน</label>
+                            <select id="teacherSelect" name="teacher" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" disabled>
+                                <option value="">-- กรุณาเลือกครูผู้สอน --</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="evaluationCriteria" class="hidden">
+                    <h2 class="text-xl font-bold text-gray-700 border-b pb-2 mb-6">ส่วนที่ 2: รายการประเมินผลการสอน</h2>
+                    <div id="criteriaList" class="space-y-6">
+                    </div>
+                </section>
+
+                <section id="feedbackSection" class="hidden">
+                    <h2 class="text-xl font-bold text-gray-700 border-b pb-2 mb-4">ส่วนที่ 3: ข้อเสนอแนะเพิ่มเติม</h2>
+                    <div>
+                        <label for="feedbackText" class="block text-md font-medium text-gray-700 mb-2">ข้อเสนอแนะเพื่อการพัฒนาปรับปรุง</label>
+                        <textarea id="feedbackText" name="feedback" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="สามารถให้ข้อเสนอแนะเพิ่มเติมเกี่ยวกับการจัดการเรียนการสอนในรายวิชานี้..."></textarea>
+                    </div>
+                </section>
+
+                <div class="text-center pt-4">
+                    <button type="submit" id="submitButton" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center mx-auto" disabled>
+                        <span id="buttonText">ส่งแบบประเมิน</span>
+                        <div id="buttonLoader" class="hidden loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-6 w-6 ml-3"></div>
+                    </button>
+                </div>
+            </form>
+
+            <section id="summarySection" class="mt-12">
+                <h2 class="text-2xl font-bold text-gray-700 text-center mb-6">ภาพรวมผลการประเมิน (ตัวอย่าง)</h2>
+                <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-lg">
+                    <div class="chart-container">
+                        <canvas id="summaryChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+        
+        <footer class="text-center mt-12 text-gray-400 text-sm">
+            <p>โรงเรียนอิเล็กทรอนิกส์ กองวิทยาการ กรมอิเล็กทรอนิกส์ทหารเรือ</p>
+        </footer>
+
+    </div>
+
+    <!-- Success Modal -->
+    <div id="successMessage" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-xl p-8 text-center max-w-sm mx-auto">
+            <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <span class="text-4xl text-green-500">✓</span>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">ส่งข้อมูลสำเร็จ!</h3>
+            <p class="text-gray-600 mb-6">ขอบคุณสำหรับการประเมิน</p>
+            <button id="closeSuccessMessage" class="bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition">
+                ประเมินอีกครั้ง
+            </button>
+        </div>
+    </div>
+
+    <!-- Error Modal -->
+    <div id="errorMessage" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-xl p-8 text-center max-w-sm mx-auto">
+             <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <span class="text-4xl text-red-500">!</span>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">เกิดข้อผิดพลาด</h3>
+            <p id="errorText" class="text-gray-600 mb-6">ไม่สามารถส่งข้อมูลได้ กรุณาลองใหม่อีกครั้ง</p>
+            <button id="closeErrorMessage" class="bg-red-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-300 transition">
+                ปิด
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // ===================================================================================
+            // สำคัญ: นำ URL ของเว็บแอปที่ได้จาก Google Apps Script มาวางที่นี่
+            // ===================================================================================
+            const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzJcBEN6SrTZKGtmNBhQgchCpe2a2e05KPQcOdKh-NospJUoo1TP4cXDzctciD2nVEF/exec'; 
+            // ===================================================================================
+
+            const teacherData = {
+                "งานไฟฟ้าและอิเล็กทรอนิกส์": { "ครูประจำวิชา": ["ร.อ.วินัย ศิริโชติ", "พ.จ.อ.ทวีชัย วิงกระโทก", "พ.จ.ท.วิษณุ ปอยสูงเนิน"], "ครูช่วยสอน": ["น.ต.สุชิน มุขศรี", "ว่าที่ ร.ต.พงศกร เชื้อเถาว์", "พ.จ.อ.สุรวุฒิ สุจินตาภิรมย์", "พ.จ.อ.รัฐพงศ์ คงเปี่ยม", "พ.จ.อ.ศุภร สุเมธาวัฒนพงศ์", "จ.อ.จิระพงศ์ ไรมา"] },
+                "งานพื้นฐานวงจรไฟฟ้าและการวัด": { "ครูประจำวิชา": ["ร.อ.วินัย ศิริโชติ", "พ.จ.อ.ทวีชัย วิงกระโทก", "พ.จ.อ.พิภัช กงแก้ว", "พ.จ.อ.ทินกร พันธุ์สวัสดิ์"], "ครูช่วยสอน": ["ร.ท.กฤษณะ เพิ่มคำ", "ว่าที่ ร.ท.ไกรสรณ์ รื่นเหลย", "ว่าที่ ร.ต.นเรศ แสงม่วง", "พ.จ.อ.สันติสุข วงษ์ตระ", "พ.จ.ท.วิเศรษฐ์ แสงทอง"] },
+                "งานพื้นฐานวงจรอิเล็กทรอนิกส์": { "ครูประจำวิชา": ["น.ต.รพิภัทร ชิณศรี", "พ.จ.อ.ทวีชัย วิงกระโทก", "พ.จ.อ.พิภัช กงแก้ว"], "ครูช่วยสอน": [] },
+                "ภาษาอังกฤษ ๑": { "ครูประจำวิชา": ["น.ท.อุกฤษฏ์ อารมย์อุ่น"], "ครูช่วยสอน": ["น.ต.อโณทัย มั่งคั่ง", "ร.ท.ชลชัย ศิริสวัสดิ์", "พ.จ.อ.อภิวุฒิ บุญมาปัด", "พ.จ.อ.หญิง ชัญญณัท ประคุณหังสิต"] },
+                "พลศึกษา ๑": { "ครูประจำวิชา": ["ว่าที่ ร.ต.อาทิตย์ ทายะพิทักษ์"], "ครูช่วยสอน": ["ว่าที่ ร.ท.สมศักดิ์ ขุนพิพัฒน์", "พ.จ.อ.ชัชชัยพงษ์ กลัดสุข", "พ.จ.อ.ศุภร สุเมธาวัฒนพงศ์", "พ.จ.อ.สุรเดช ลาดเหลือ", "พ.จ.ท.ธิติรัตน์ เพชรพิทักษ์สิงห์", "จ.อ.บุญญฤทธิ์ บุญวัง", "จ.อ.ภัทรวุฒิ สุวะเสน", "จ.อ.พิทักษ์ เนื่องจำนงค์", "จ.อ.ปทวี รินรักษา", "จ.ท.ศราวุฒิ ผาเวช"] },
+                "คอมพิวเตอร์เบื้องต้น": { "ครูประจำวิชา": ["น.ท.อุกฤษฏ์ อารมย์อุ่น", "ร.อ.มานพ ห่างภัย"], "ครูช่วยสอน": [] },
+                "คณิตศาสตร์เทคนิค ๑": { "ครูประจำวิชา": ["ร.อ.มานพ ห่างภัย", "พ.จ.อ.พิภัช กงแก้ว"], "ครูช่วยสอน": [] },
+                "เขียนแบบเทคนิค": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["ร.อ.วินัย ศิริโชติ", "พ.จ.อ.ทวีชัย วิงกระโทก", "พ.จ.อ.บรรณสรณ์ จริตงาม"] },
+                "งานบัดกรีและการประกอบ": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["ร.อ.มานพ ห่างภัย", "พ.จ.อ.พิภัช กงแก้ว", "จ.อ.เมธัส ดวงจันทร์"] },
+                "การใช้คอมพิวเตอร์และโปรแกรมสำเร็จรูป": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["น.ต.สุชิน มุขศรี", "ร.ท.กฤษณะ เพิ่มคำ", "พ.จ.อ.สันติสุข วงษ์ตระ", "พ.จ.อ.ธนากร พละศักดิ์", "พ.จ.อ.ทินกร พันธุ์สวัสดิ์", "พ.จ.ท.วิเศรษฐ์ แสงทอง", "จ.อ.จิระพงศ์ ไรมา"] },
+                "วิทยาศาสตร์เพื่องานไฟฟ้าและสื่อสาร": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["ว่าที่ ร.ท.จรินทร์ นันทศร", "พ.จ.อ.พิทยาธร นาสินพร้อม"] },
+                "อุปกรณ์อิเล็กทรอนิกส์": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["น.ต.รพิภัทร ชิณศรี", "ว่าที่ ร.อ.ธวัชชัย ศриมงคล", "ว่าที่ ร.อ.ชัยวัฒน์ ภู่แจ้ง", "ว่าที่ ร.ท.ไกรสรณ์ รื่นเหลย"] },
+                "วงจรดิจิทัล ๑": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["น.ต.รพิภัทร ชิณศรี", "ว่าที่ ร.ท.ไกรสรณ์ รื่นเหลย", "พ.จ.อ.รัฐพงศ์ คงเปี่ยม", "จ.อ.เมธัส ดวงจันทร์"] },
+                "วงจรพัลส์และสวิตชิ่ง": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["ว่าที่ ร.อ.ธวัชชัย ศรีมงคล", "ว่าที่ ร.อ.ชัยวัฒน์ ภู่แจ้ง", "พ.จ.อ.สันติสุข วงษ์ตระ", "พ.จ.อ.นัฐพล ลิมบุรีธรรม", "พ.จ.อ.ธนากร ภัทรกุลปรีดา"] },
+                "วงจรไฟฟ้า ๑": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["ร.อ.อนุชัย โพธิสาร", "ว่าที่ ร.ต.กิตติพงษ์ แก้วคูณ", "ว่าที่ ร.ต.ณัฐพงษ์ ยศข่าย", "พ.จ.อ.ณัฐพสิษฐ์ ทองไพบูลย์", "พ.จ.ต.กันต์ ลิ้มใช้"] },
+                "งานเทคนิคและเครื่องมือกลพื้นฐาน": { "ครูประจำวิชา": [], "ครูช่วยสอน": ["ร.อ.อนุชัย โพธิสาร", "ว่าที่ ร.ต.พิฆเนศ พุ่มบุญทริก", "ว่าที่ ร.ต.ภาคิณ ปิยะธนพร", "พ.จ.อ.ณภคดล ทองคำ"] }
+            };
+
+            const evaluationQuestions = ["การชี้แจงวัตถุประสงค์รายวิชา ขอบเขตเนื้อหา และวิธีการวัด/ประเมินผล", "การทบทวนเนื้อหาก่อนเรียนและสรุปบทเรียนหลังเรียน", "ความรู้และประสบการณ์ของครูผู้สอน", "ความสามารถในการถ่ายทอดความรู้และประสบการณ์", "เทคนิคการสอนที่สร้างแรงจูงใจในบทเรียน", "การสอดแทรกคุณธรรม จริยธรรม และปลูกฝังเจตคติที่ดี", "การจัดลำดับเนื้อหาและอธิบายเป็นขั้นตอน เข้าใจง่าย", "การจัดกิจกรรมการเรียนการสอนหลากหลาย เหมาะสมกับเนื้อหาและผู้เรียน", "การเลือกใช้สื่อการสอนที่เหมาะสมกับผู้เรียนและกิจกรรม", "บุคลิก ลักษณะ ท่าทาง น้ำเสียง และการแต่งกาย", "ความรับผิดชอบต่อหน้าที่ และการตรงต่อเวลา", "การเปิดโอกาสให้ผู้เรียนได้ซักถาม/มีส่วนร่วมในการจัดการเรียนการสอน", "การตอบข้อซักถาม/ข้อสงสัยของผู้เรียนได้ชัดเจน ตรงประเด็น"];
+            
+            const form = document.getElementById('evaluationForm');
+            const subjectSelect = document.getElementById('subjectSelect');
+            const teacherSelect = document.getElementById('teacherSelect');
+            const evaluationCriteria = document.getElementById('evaluationCriteria');
+            const feedbackSection = document.getElementById('feedbackSection');
+            const criteriaList = document.getElementById('criteriaList');
+            const submitButton = document.getElementById('submitButton');
+            const buttonText = document.getElementById('buttonText');
+            const buttonLoader = document.getElementById('buttonLoader');
+            
+            const successMessage = document.getElementById('successMessage');
+            const closeSuccessMessage = document.getElementById('closeSuccessMessage');
+            const errorMessage = document.getElementById('errorMessage');
+            const errorText = document.getElementById('errorText');
+            const closeErrorMessage = document.getElementById('closeErrorMessage');
+
+            function populateSubjects() { Object.keys(teacherData).forEach(subject => { const option = document.createElement('option'); option.value = subject; option.textContent = subject; subjectSelect.appendChild(option); }); }
+            function populateTeachers(subject) { teacherSelect.innerHTML = '<option value="">-- กรุณาเลือกครูผู้สอน --</option>'; teacherSelect.disabled = true; if (!subject) return; const teachers = teacherData[subject]; if (teachers["ครูประจำวิชา"] && teachers["ครูประจำวิชา"].length > 0) { const optgroup = document.createElement('optgroup'); optgroup.label = 'ครูประจำวิชา'; teachers["ครูประจำวิชา"].forEach(name => { const option = document.createElement('option'); option.value = name; option.textContent = name; optgroup.appendChild(option); }); teacherSelect.appendChild(optgroup); } if (teachers["ครูช่วยสอน"] && teachers["ครูช่วยสอน"].length > 0) { const optgroup = document.createElement('optgroup'); optgroup.label = 'ครูช่วยสอน'; teachers["ครูช่วยสอน"].forEach(name => { const option = document.createElement('option'); option.value = name; option.textContent = name; optgroup.appendChild(option); }); teacherSelect.appendChild(optgroup); } teacherSelect.disabled = false; }
+            function createEvaluationItems() { criteriaList.innerHTML = ''; evaluationQuestions.forEach((question, index) => { const qId = `q${index + 1}`; const item = document.createElement('div'); item.className = 'bg-gray-50 p-4 rounded-lg border'; item.innerHTML = `<p class="text-md font-medium text-gray-800 mb-3">${index + 1}. ${question}</p><div class="flex flex-wrap justify-center gap-2 rating-group">${[1, 2, 3, 4, 5].map(score => `<div><input type="radio" id="${qId}-score${score}" name="${qId}" value="${score}" required><label for="${qId}-score${score}" class="w-16 sm:w-20 text-center py-2 px-2 rounded-md text-sm font-semibold">${score}<span class="hidden sm:inline"> (${['ควรปรับปรุง', 'น้อย', 'ปานกลาง', 'มาก', 'มากที่สุด'][score-1]})</span></label></div>`).join('')}</div>`; criteriaList.appendChild(item); }); }
+            function resetForm() { form.reset(); teacherSelect.innerHTML = '<option value="">-- กรุณาเลือกครูผู้สอน --</option>'; teacherSelect.disabled = true; evaluationCriteria.classList.add('hidden'); feedbackSection.classList.add('hidden'); submitButton.disabled = true; window.scrollTo(0, 0); }
+            
+            subjectSelect.addEventListener('change', (e) => { populateTeachers(e.target.value); evaluationCriteria.classList.add('hidden'); feedbackSection.classList.add('hidden'); submitButton.disabled = true; teacherSelect.value = ''; });
+            teacherSelect.addEventListener('change', (e) => { if (e.target.value) { createEvaluationItems(); evaluationCriteria.classList.remove('hidden'); feedbackSection.classList.remove('hidden'); submitButton.disabled = false; } else { evaluationCriteria.classList.add('hidden'); feedbackSection.classList.add('hidden'); submitButton.disabled = true; } });
+            
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (SCRIPT_URL === 'YOUR_APPS_SCRIPT_URL_HERE' || !SCRIPT_URL) {
+                    errorText.textContent = 'ข้อผิดพลาด: ไม่ได้ตั้งค่า URL ของ Script กรุณาตรวจสอบโค้ด';
+                    errorMessage.classList.remove('hidden');
+                    return;
+                }
+
+                submitButton.disabled = true;
+                buttonText.textContent = 'กำลังส่ง...';
+                buttonLoader.classList.remove('hidden');
+
+                const formData = new FormData(form);
+                const data = {
+                    subject: formData.get('subject'),
+                    teacher: formData.get('teacher'),
+                    feedback: formData.get('feedback')
+                };
+                for(let i = 1; i <= 13; i++) {
+                    data[`q${i}`] = formData.get(`q${i}`);
+                }
+                
+                const postData = JSON.stringify(data);
+
+                fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', 
+                    cache: 'no-cache',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: postData,
+                })
+                .then(res => {
+                    successMessage.classList.remove('hidden');
+                })
+                .catch(err => {
+                    errorText.textContent = `ไม่สามารถส่งข้อมูลได้ กรุณาตรวจสอบการตั้งค่าและการเชื่อมต่ออินเทอร์เน็ต`;
+                    errorMessage.classList.remove('hidden');
+                })
+                .finally(() => {
+                    submitButton.disabled = false;
+                    buttonText.textContent = 'ส่งแบบประเมิน';
+                    buttonLoader.classList.add('hidden');
+                });
+            });
+
+            closeSuccessMessage.addEventListener('click', () => { successMessage.classList.add('hidden'); resetForm(); });
+            closeErrorMessage.addEventListener('click', () => { errorMessage.classList.add('hidden'); });
+
+            function renderSummaryChart() { const ctx = document.getElementById('summaryChart').getContext('2d'); const chartLabels = evaluationQuestions.map((q, i) => `${i+1}. ${q.substring(0, 25)}...`); new Chart(ctx, { type: 'bar', data: { labels: chartLabels, datasets: [{ label: 'คะแนนเฉลี่ย (ตัวอย่าง)', data: [4.5, 4.2, 4.8, 4.6, 4.3, 4.7, 4.5, 4.1, 4.4, 4.8, 4.9, 4.6, 4.7], backgroundColor: 'rgba(59, 130, 246, 0.6)', borderColor: 'rgba(37, 99, 235, 1)', borderWidth: 1 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true, max: 5, grid: { color: '#E5E7EB' } }, y: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { return `คะแนนเฉลี่ย: ${context.raw}`; }, title: function(context) { return evaluationQuestions[context[0].dataIndex]; } } } } } }); }
+            
+            populateSubjects();
+            renderSummaryChart();
+        });
+    </script>
+</body>
+</html>
+
